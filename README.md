@@ -37,7 +37,7 @@ Unity Catalog Volume. It also mirrors a common real-world pattern: a landing zon
 | Ingestion | Python, `requests`, Databricks SDK |
 | Storage | Unity Catalog Volumes, Delta Lake |
 | Processing | Databricks (serverless), PySpark, Auto Loader |
-| Modelling | dbt *(phase 2)* |
+| Modelling | dbt Core + dbt-databricks (SQL warehouse) |
 | Orchestration | Databricks Jobs, Asset Bundles, GitHub Actions *(phase 2)* |
 | Quality | Pytest, Ruff, in-pipeline data quality checks |
 | CI/CD | GitHub Actions |
@@ -48,6 +48,7 @@ Unity Catalog Volume. It also mirrors a common real-world pattern: a landing zon
 ```
 ├── src/solar_paradox/ingest/     # Python package: download + upload raw files
 ├── databricks/notebooks/         # 00 setup · 01 bronze · 02 silver
+├── dbt/                          # Gold layer: staging → intermediate → gold models + tests
 ├── tests/                        # Unit tests (no network needed)
 └── .github/workflows/ci.yml      # Lint + tests on every push
 ```
@@ -80,13 +81,42 @@ export DATABRICKS_TOKEN=<personal-access-token>
 python -m solar_paradox.ingest.upload_to_volume
 
 # 6. Run 01_bronze then 02_silver in Databricks
+
+# 7. Build the gold layer with dbt (needs a SQL warehouse HTTP path)
+pip install -e ".[dbt]"
+export DATABRICKS_HTTP_PATH=/sql/1.0/warehouses/<warehouse-id>
+dbt build --project-dir dbt --profiles-dir dbt
 ```
+
+## Gold layer (dbt)
+
+```
+silver_price_demand ─> stg_price_demand ─> int_price_demand_30min ─┬─> gold_duck_curve
+                              │                                     ├─> gold_price_monthly
+                              └─────────────────────────────────────┴─> gold_price_yearly
+```
+
+| Model | Grain | Answers |
+|---|---|---|
+| `gold_price_yearly` | region × year | Average price and share of time at zero/negative prices |
+| `gold_duck_curve` | region × year × hour | How the daily price curve changed since 2019 |
+| `gold_price_monthly` | region × month | Trend, plus the evening-minus-midday spread a battery could capture |
+
+Two modelling decisions worth knowing:
+
+- **Weight by time, not rows.** 2021 mixes 30-minute rows (Jan–Sep) and 5-minute rows (Oct–Dec).
+  A plain `avg()` over-weights the last quarter, so every average is weighted by `interval_minutes`.
+- **5 minutes is the reference; 30 minutes is only for history.** Since Oct 2021 the official
+  price is the 5-minute price, so `max_price_5min` / `min_price_5min` are the extremes to quote.
+  2019–Sep 2021 only has 30-minute prices (each the average of six 5-minute prices, which were not
+  published), so `int_price_demand_30min` rolls every interval up to 30 minutes for long-run
+  comparisons back to 2019. Averages and free/negative time always use the original intervals.
 
 ## Roadmap
 
 - [x] **Phase 1 – Foundation:** ingestion package, tests, CI, bronze & silver layers
-- [ ] **Phase 2 – Modelling & orchestration:** dbt gold models (duck curve, negative-price stats),
-      Databricks Job via Asset Bundles, scheduled GitHub Actions ingestion
+- [x] **Phase 2a – Gold layer:** dbt models (duck curve, yearly and monthly price stats) with tests
+- [ ] **Phase 2b – Orchestration:** Databricks Job via Asset Bundles, scheduled GitHub Actions ingestion
 - [ ] **Phase 3 – Serving:** dashboard, battery-payback simulator (Databricks App), LLM Q&A over gold tables
 - [ ] **Phase 4 – Enrichment:** rooftop PV generation data, weather (BoM)
 

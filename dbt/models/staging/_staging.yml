@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: stg_price_demand
+    description: Silver price and demand with calendar helpers. One row per region and interval.
+    columns:
+      - name: interval_minutes
+        description: Length of the interval. 30 before 1 Oct 2021, 5 after.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [5, 30]
+                quote: false

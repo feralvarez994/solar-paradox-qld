@@ -1,0 +1,16 @@
+# Connection to Databricks. No secrets live here: dbt reads them from environment variables.
+# The defaults only exist so `dbt parse` works in CI without a real connection.
+solar_paradox:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      catalog: workspace
+      schema: solar_paradox
+      # DATABRICKS_HOST is the same variable the upload script uses (with https://).
+      # dbt wants the bare host name, so we strip the prefix and any slash.
+      host: "{{ env_var('DATABRICKS_HOST', 'https://example.cloud.databricks.com') | replace('https://', '') | replace('/', '') }}"
+      # SQL warehouse → Connection details → HTTP path
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH', '/sql/1.0/warehouses/placeholder') }}"
+      token: "{{ env_var('DATABRICKS_TOKEN', 'placeholder') }}"
+      threads: 4

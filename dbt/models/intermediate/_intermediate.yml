@@ -1,0 +1,10 @@
+version: 2
+
+models:
+  - name: int_price_demand_30min
+    description: Price and demand on a common 30-minute grain, so 2019 and 2026 are comparable.
+    columns:
+      - name: slot_start
+        data_tests: [not_null]
+      - name: minutes_covered
+        description: Should be 30. Less means a 5-minute interval is missing from the source.

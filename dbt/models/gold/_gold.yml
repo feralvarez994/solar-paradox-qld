@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: gold_price_yearly
+    description: >
+      Headline yearly numbers per region. Averages are weighted by interval length, which fixes
+      the 2021 distortion (30-minute and 5-minute rows mixed in the same year).
+    columns:
+      - name: year
+        data_tests: [not_null]
+      - name: time_weighted_avg_price
+        description: Average price per unit of time (AUD/MWh). The correct "average price".
+      - name: demand_weighted_avg_price
+        description: Average price per MWh consumed. Higher than time-weighted when peaks are expensive.
+      - name: row_avg_price_naive
+        description: Plain average over rows. Kept only to show the 2021 bias. Do not use.
+      - name: pct_time_zero_or_negative
+        description: Share of the year's time with a price at or below zero.
+      - name: max_price_5min
+        description: >
+          Highest 5-minute price, the official settlement price since 1 Oct 2021. Use this when talking
+          about today's market. Null for years before 5-minute settlement.
+      - name: min_price_5min
+        description: Lowest 5-minute price. Null for years before 5-minute settlement.
+      - name: max_price_30min
+        description: >
+          Highest price on the common 30-minute grain. Only for long-run comparisons back to 2019,
+          because 2019-2021 has no 5-minute prices.
+
+  - name: gold_duck_curve
+    description: Average price by hour of day and year. The duck curve.
+    columns:
+      - name: hour_of_day
+        data_tests: [not_null]
+
+  - name: gold_price_monthly
+    description: Monthly trend per region, including the evening-minus-midday battery spread.
+    columns:
+      - name: month_start
+        data_tests: [not_null]

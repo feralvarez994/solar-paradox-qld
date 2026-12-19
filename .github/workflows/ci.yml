@@ -1,4 +1,5 @@
-# Runs on every push and pull request: lint + unit tests.
+# Runs on every push and pull request: lint + unit tests, and a dbt parse that checks
+# every model compiles (no Databricks connection needed).
 # A green badge on the repo shows reviewers the code is tested.
 name: CI
 
@@ -25,3 +26,22 @@ jobs:
 
       - name: Test
         run: pytest -v
+
+  dbt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dbt
+        run: pip install -e ".[dbt]"
+
+      # parse checks YAML, Jinja, ref() and source() without connecting to Databricks.
+      # profiles.yml falls back to placeholder values when the env vars are missing.
+      - name: dbt parse
+        run: dbt parse --project-dir dbt --profiles-dir dbt
+        env:
+          DBT_SEND_ANONYMOUS_USAGE_STATS: "false"

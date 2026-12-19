@@ -1,0 +1,17 @@
+version: 2
+
+sources:
+  - name: solar_paradox
+    description: Tables built by the Databricks notebooks (bronze and silver).
+    database: workspace
+    schema: solar_paradox
+    tables:
+      - name: silver_price_demand
+        description: >
+          One row per region and settlement interval, typed and deduplicated.
+          30-minute rows until Sep 2021, 5-minute rows from Oct 2021.
+        columns:
+          - name: interval_start
+            data_tests: [not_null]
+          - name: price_aud_mwh
+            data_tests: [not_null]
